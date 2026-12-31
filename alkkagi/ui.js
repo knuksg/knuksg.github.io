@@ -192,5 +192,6 @@ const up = (e, off) => { if (!aim || e.pointerId !== aim.id) return; const a = a
 cv.addEventListener('pointerup', e => up(e)); cv.addEventListener('pointercancel', e => up(e, true)); document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('touchmove', e => { if (!e.target.closest('#ov')) e.preventDefault(); }, { passive: false });
 function demo() { G = K.setup(0, [2, 1]); [[3, 520, 470], [9, 470, 395], [0, 610, 640]].forEach(([i, x, y]) => { G.st[i][1] = x; G.st[i][2] = y; }); }
 addEventListener('hashchange', () => { if (Net.hash() && mode !== 'net') enter(); }); addEventListener('resize', fit); fit(); demo(); view(); requestAnimationFrame(frame);
+if (Net.ready !== 'wait') Net.on('ready'); // 화면 파일이 늦게 도착해 신호를 놓쳤을 때
 if (/[?&]dev/.test(location.href)) window.__ak = { get S() { return S; }, get G() { return G; }, get me() { return me; }, get idle() { return idle(); }, get my() { return canShoot(); }, hit, sx: (x, y) => sx(x, y), get mode() { return mode; } };
 }
