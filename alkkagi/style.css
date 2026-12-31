@@ -33,3 +33,7 @@ h1,h2{font-family:"Song Myung",serif;font-weight:400;margin:0;line-height:1.08}
 @media (min-aspect-ratio:1/1){.bar{width:calc((100vw - 82vh)/2);height:auto;flex-direction:column;top:auto!important;bottom:auto!important;padding:14px}#top{left:0;top:24px!important}#bot{left:auto;right:0;bottom:24px!important}.home{display:grid;grid-template-columns:1fr 1fr;align-items:center;justify-items:center;padding:20px}.home h1{font-size:clamp(50px,9vw,110px);white-space:normal;text-align:center}.say.t{left:20%;top:130px}.say.b{left:80%;bottom:180px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 .qr{width:min(190px,48vw);margin:0 auto;background:#fff;padding:10px;border-radius:10px}.qr svg{display:block;width:100%;height:auto}
+.home h1{font-size:clamp(44px,14vw,84px)}.pick.g svg{max-width:58px}.pick.g button{font-size:14px;letter-spacing:-.04em;padding:8px 2px}.ic.r{background:var(--red)}.ic.y{background:var(--gold);color:var(--ink)}.pick.g .on{box-shadow:0 0 0 3px var(--gold)}
+@media (max-width:420px){.bar{gap:7px;padding:0 8px}.ic{padding:0 10px}}
+@media (max-height:700px){.home{padding-top:calc(3vh + var(--t))}.box .bt{min-height:46px}.bt.r{min-height:54px}}
+.pl small,.pl b{white-space:nowrap}

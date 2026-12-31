@@ -1,8 +1,10 @@
 /* 화면과 진행. 방장(host)이 기록(S.log)을 가지고, 두 폰은 같은 기록을 각자 똑같이 돌려 본다 */
 {
 const $ = s => document.querySelector(s), cv = $('#cv'), cx = cv.getContext('2d'), ov = $('#ov'), KEY = 'alkkagi-1', LIM = 25, NEED = 2;
-let mode = 'home', me = 0, S = null, G = null, k = -1, lg = [], pend = null, pick = { map: 0, f: 0, lv: 1 }, aim = null, oaim = null, acc = 0, last = 0, fx = [], falls = [], shakeT = 0, left = LIM, seen = '', emo = 0, thinkAt = 0, endAt = 0, lost = false, quit = false, okMe = false, okOp = false, mute = false, noteT = 0;
+let mode = 'home', me = 0, S = null, G = null, k = -1, lg = [], pend = null, pick = { map: 0, f: 0, lv: 1, game: 0, maps: [0, 0, 0, 0] }, X_ = null, aim = null, oaim = null, acc = 0, last = 0, fx = [], falls = [], shakeT = 0, paintDt = 0, left = LIM, seen = '', emo = 0, thinkAt = 0, endAt = 0, lost = false, quit = false, okMe = false, okOp = false, mute = false, noteT = 0;
 try { Object.assign(pick, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+if (!Array.isArray(pick.maps) || pick.maps.length !== 4) pick.maps = [pick.map | 0, 0, 0, 0]; if (![0, 1, 2, 3].includes(pick.game)) pick.game = 0;
+const GM = window.GAMES, mapsOf = g => g ? GM[g].maps : K.MAPS, need = () => X_ ? X_.need : NEED, nameOf = g => g ? GM[g].name : '알까기', setGame = () => { S.game = pick.game; S.map = Math.min(pick.maps[pick.game], mapsOf(pick.game).length - 1); };
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) {} };
 const hold = () => { try { sessionStorage.setItem(KEY, JSON.stringify(mode === 'net' ? { id: Net.id, vs: Net.vs, host: Net.host, code: Net.code, S, t: Date.now() } : null)); } catch (e) {} };
 const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
@@ -15,10 +17,10 @@ const clack = p => { const v = Math.min(.5, .04 + p / 3000); tone(2300 + Math.ra
 const buzz = n => { try { navigator.vibrate && navigator.vibrate(n); } catch (e) {} };
 
 /* ---------- 그림 ---------- */
-let sel = -1, W = 0, V = 0, B = 0, X = 0, Y = 0, dpr = 1, floor = null, board = null, bkey = '', dol = [];
+let sel = -1, T0 = 0, B0 = 0, W = 0, V = 0, B = 0, X = 0, Y = 0, dpr = 1, floor = null, board = null, bkey = '', dol = [];
 const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647, sheet = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
 function fit() {
-  dpr = Math.min(3, devicePixelRatio || 1); W = innerWidth; V = innerHeight; cv.width = W * dpr; cv.height = V * dpr; const wide = W >= V, st = getComputedStyle(document.documentElement), pad = document.createElement('div'); pad.style.cssText = 'position:fixed;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)'; document.body.append(pad); const q = getComputedStyle(pad), t = parseFloat(q.paddingTop) || 0, b = parseFloat(q.paddingBottom) || 0; pad.remove();
+  dpr = Math.min(3, devicePixelRatio || 1); W = innerWidth; V = innerHeight; cv.width = W * dpr; cv.height = V * dpr; const wide = W >= V, st = getComputedStyle(document.documentElement), pad = document.createElement('div'); pad.style.cssText = 'position:fixed;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)'; document.body.append(pad); const q = getComputedStyle(pad), t = parseFloat(q.paddingTop) || 0, b = parseFloat(q.paddingBottom) || 0; pad.remove(); T0 = t; B0 = b;
   B = wide ? Math.min(V * .82, W * .6) : Math.min(W - 52, V - t - b - 84 * 2 - 24); X = (W - B) / 2; Y = wide ? (V - B) / 2 : t + (V - t - b - B) / 2; floor = null; bkey = ''; makeDol();
 }
 function makeFloor() { // 조각보
@@ -47,8 +49,9 @@ function arrow(i, dx, dy, mine) { // 당긴 만큼
   if (mine) { cx.strokeStyle = '#fff9'; cx.lineWidth = q * .18; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x - ex * p * 260 * u, y - ey * p * 260 * u); cx.stroke(); }
 }
 function paint(t) {
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0); if (!floor) makeFloor(); cx.drawImage(floor, 0, 0, W, V); if (!G) return;
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); if (!floor) makeFloor(); cx.drawImage(floor, 0, 0, W, V); if (!G && !X_) return;
   if (shakeT > t) cx.translate((Math.random() - .5) * 7, (Math.random() - .5) * 7);
+  if (X_) { X_.paint(cx, t); return; }
   const ins = K.inset(G.n); if (bkey !== G.map + ':' + ins) makeBoard(G.map, ins);
   const low = falls.filter(f => !f.hole); low.forEach(f => dropped(f, t));
   if (flip()) { cx.save(); cx.translate(X + B / 2, Y + B / 2); cx.drawImage(board, -B / 2 - 40, -B / 2 - 40, B + 80, B + 80); cx.restore(); } else cx.drawImage(board, X - 40, Y - 40, B + 80, B + 80);
@@ -59,14 +62,20 @@ function paint(t) {
 }
 function dropped(f, t) { const a = (t - f.t) / 700; stone(f.w, f.x + f.vx * Math.min(a, .6) , f.y + f.vy * Math.min(a, .6), f.hole ? Math.max(.05, 1 - a * 1.1) : 1 - Math.min(a, .5) * .5, f.hole ? 1 - a : a < .6 ? 1 : 1 - (a - .6) * 2.5); }
 
+/* ---------- 다른 게임에 빌려주는 것 ---------- */
+const A = { get S() { return S; }, get me() { return me; }, get mode() { return mode; }, get host() { return host(); }, get dpr() { return dpr; }, get lv() { return pick.lv; }, tone, clack, buzz, note: (a, b, c) => note(a, b, c), bars: () => bars(), push: () => push(), say: g => Net.say({ g }), send: s => Net.say({ s }), shake: ms => { shakeT = performance.now() + ms; },
+  area: () => W >= V ? { x: W * .2, y: 14, w: W * .6, h: V - 28 } : { x: 0, y: T0 + 84, w: W, h: V - T0 - B0 - 168 },
+  stone: (w, x, y, r) => { cx.fillStyle = '#0005'; cx.beginPath(); cx.arc(x + r * .12, y + r * .2, r, 0, 7); cx.fill(); cx.drawImage(dol[w], x - r, y - r, r * 2, r * 2); } };
 /* ---------- 진행 ---------- */
-const host = () => mode !== 'net' || Net.host, logOf = () => pend && S.log.length === pend.n ? S.log.concat([pend.sh]) : S.log, turn = () => (S.first + (G ? G.n : 0)) % 2;
-const idle = () => G && !G.mv && G.n >= logOf().length, canShoot = () => S && S.ph === 'play' && k === S.k && !lost && !quit && idle() && K.result(G) < 0 && (mode === 'two' || turn() === me);
+const host = () => mode !== 'net' || Net.host, logOf = () => pend && S.log.length === pend.n ? S.log.concat([pend.sh]) : S.log, turn = () => X_ ? X_.turn() : (S.first + (G ? G.n : 0)) % 2;
+const idle = () => X_ ? true : G && !G.mv && G.n >= logOf().length, canShoot = () => !X_ && S && S.ph === 'play' && k === S.k && !lost && !quit && idle() && K.result(G) < 0 && (mode === 'two' || turn() === me);
 const names = w => mode === 'two' ? ['검은 돌', '흰 돌'][w] : w === me ? '나' : mode === 'bot' ? '컴퓨터' : '친구';
-function fresh(ph) { return { k: Date.now() % 1e9, ph, map: pick.map, f: [pick.f, pick.f], sc: [0, 0], first: Math.random() < .5 ? 0 : 1, log: [], w: -1, t: LIM }; }
+function fresh(ph) { return { k: Date.now() % 1e9, ph, game: pick.game, mv: [], map: Math.min(pick.maps[pick.game], mapsOf(pick.game).length - 1), f: [pick.f, pick.f], sc: [0, 0], first: Math.random() < .5 ? 0 : 1, log: [], w: -1, t: LIM }; }
 function push() { if (mode === 'net' && host()) { Net.say({ S }); hold(); } bars(); view(); }
-function begin() { S.ph = 'play'; S.log = []; S.w = -1; S.k++; S.t = LIM; okMe = okOp = false; load(); push(); }
-function load() { k = S.k; G = K.setup(S.map, S.f); pend = null; aim = oaim = null; sel = -1; falls = []; fx = []; acc = 0; left = LIM; endAt = 0; thinkAt = 0; note(`${S.sc[0] + S.sc[1] + 1}판`, turn() === me || mode === 'two' ? `${names(turn())} 먼저!` : `${names(turn())}부터 쳐요`, 1300); if (mode === 'net') Net.say({ aim: null, s: null }); }
+function begin() { S.ph = 'play'; S.log = []; S.mv = []; S.w = -1; S.k++; S.t = LIM; okMe = okOp = false; load(); push(); }
+function load() {
+  if (S.game) { k = S.k; G = null; pend = null; aim = oaim = null; X_ = GM[S.game]; if (mode === 'net') Net.say({ aim: null, s: null }); X_.start(A); const n = X_.intro(); if (n) note(n[0], n[1], 1300); return; }
+  X_ = null; k = S.k; G = K.setup(S.map, S.f); pend = null; aim = oaim = null; sel = -1; falls = []; fx = []; acc = 0; left = LIM; endAt = 0; thinkAt = 0; note(`${S.sc[0] + S.sc[1] + 1}판`, turn() === me || mode === 'two' ? `${names(turn())} 먼저!` : `${names(turn())}부터 쳐요`, 1300); if (mode === 'net') Net.say({ aim: null, s: null }); }
 function hit(sh) { // 내가 친다
   const n = S.log.length; if (host()) { S.log.push(sh); S.t = left = LIM; push(); } else { pend = { n, sh }; Net.say({ s: [S.k, n, ...sh], aim: null }); } if (mode === 'net') Net.say({ aim: null }); bars();
 }
@@ -79,6 +88,7 @@ function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(20, (t - last) / 1000 || 0); last = t; try { tick(dt, t); } catch (e) { console.error(e); } paint(t);
 }
 function tick(dt, t) {
+  if (X_ && S) { if (S.ph === 'play' && k === S.k && !lost && !quit) { const r = X_.tick(Math.min(dt, .1), t); if (host() && r >= 0) { if (!endAt) endAt = t + (X_ === GM[1] ? 60 : 900); else if (t > endAt) { endAt = 0; finish(r); } } } return; }
   if (!S || !G || S.ph === 'set') return; const L = logOf();
   if (k === S.k) {
     if (!G.mv && G.n < L.length) { const was = K.inset(G.n); K.shoot(G, L[G.n]); oaim = null; aim = null; sel = -1; acc = 0; if (L[G.n - 1][1] >= 0) tone(520, .05, .2, 'triangle'); if (K.inset(G.n) > was && G.n % 4 === 1) note('판이 줄어들어요!', '', 900); bars(); }
@@ -94,12 +104,12 @@ function tick(dt, t) {
     }
   }
 }
-function finish(r) { S.w = r; if (r < 2) S.sc[r]++; S.ph = r < 2 && S.sc[r] >= NEED ? 'end' : 'rend'; push(); const key = S.k; if (S.ph === 'rend') setTimeout(() => { if (S && S.k === key && S.ph === 'rend') { S.first = r < 2 ? 1 - r : 1 - S.first; begin(); } }, 3600); }
+function finish(r) { S.w = r; if (r < 2) S.sc[r]++; S.ph = r < 2 && S.sc[r] >= need() ? 'end' : 'rend'; push(); const key = S.k; if (S.ph === 'rend') setTimeout(() => { if (S && S.k === key && S.ph === 'rend') { S.first = r < 2 ? 1 - r : 1 - S.first; begin(); } }, X_ ? X_.rest : 3600); }
 
 /* ---------- 두 폰 ---------- */
 function clean(x) { // 상대가 보낸 것은 모양을 확인하고 쓴다
-  if (!x || typeof x !== 'object' || !int(x.k, 0, 2e9) || !['set', 'play', 'rend', 'end'].includes(x.ph) || !int(x.map, 0, 3) || !Array.isArray(x.f) || !Array.isArray(x.sc) || !Array.isArray(x.log)) return null;
-  return { k: x.k, ph: x.ph, map: x.map, f: [0, 1].map(i => int(x.f[i], 0, 3) ? x.f[i] : 0), sc: [0, 1].map(i => int(x.sc[i], 0, 9) ? x.sc[i] : 0), first: x.first === 1 ? 1 : 0, w: int(x.w, -1, 2) ? x.w : -1, t: int(x.t, 0, 99) ? x.t : LIM, log: x.log.slice(0, 200).map(shot).filter(Boolean) };
+  if (!x || typeof x !== 'object' || !int(x.k, 0, 2e9) || !['set', 'play', 'rend', 'end'].includes(x.ph) || !int(x.game, 0, 3) || !int(x.map, 0, mapsOf(x.game).length - 1) || !Array.isArray(x.f) || !Array.isArray(x.sc) || !Array.isArray(x.log)) return null;
+  return { k: x.k, ph: x.ph, game: x.game, mv: (Array.isArray(x.mv) ? x.mv : []).slice(0, 300).filter(v => int(v, -1, 524)), map: x.map, f: [0, 1].map(i => int(x.f[i], 0, 3) ? x.f[i] : 0), sc: [0, 1].map(i => int(x.sc[i], 0, 9) ? x.sc[i] : 0), first: x.first === 1 ? 1 : 0, w: int(x.w, -1, 2) ? x.w : -1, t: int(x.t, 0, 99) ? x.t : LIM, log: x.log.slice(0, 200).map(shot).filter(Boolean) };
 }
 const shot = a => Array.isArray(a) && int(a[0], 0, 1) && int(a[1], -1, 13) ? [a[0], a[1], ...K.clampV(a[2], a[3])] : null;
 let held = null;
@@ -109,15 +119,17 @@ function got() {
   if (Array.isArray(p.em) && p.em[0] !== emo && int(p.em[1], 0, SAYS.length - 1)) { bubble(p.em[1], false); emo = p.em[0]; }
   if (Net.host) {
     if (S.ph === 'set' || S.ph === 'end') { const f = int(p.f, 0, 3) ? p.f : 0, ok = p.ok === S.k; if (f !== S.f[1] || ok !== okOp) { S.f[1] = f; okOp = ok; if (okMe && okOp) return go(); push(); } }
-    const s = p.s; if (S.ph === 'play' && Array.isArray(s) && s[0] === S.k && s[1] === S.log.length && (S.first + s[1]) % 2 === 1) { const q = shot(s.slice(2)); if (q && q[0] === 1) { S.log.push(q); left = S.t = LIM; push(); } }
+    const s = p.s; if (X_) { if (S.ph === 'play' && k === S.k) X_.hear(p); } else if (S.ph === 'play' && Array.isArray(s) && s[0] === S.k && s[1] === S.log.length && (S.first + s[1]) % 2 === 1) { const q = shot(s.slice(2)); if (q && q[0] === 1) { S.log.push(q); left = S.t = LIM; push(); } }
   } else if (p.S !== held) { held = p.S; const n = clean(p.S); if (n) take(n); }
-  oaim = S && Array.isArray(p.aim) && int(p.aim[0], 0, 13) && G && G.st[p.aim[0]][0] === 1 - me ? [p.aim[0], ...K.clampV(p.aim[1], p.aim[2])] : null;
+  if (X_ && !Net.host && S && S.ph === 'play' && k === S.k) X_.hear(p);
+  oaim = !X_ && S && Array.isArray(p.aim) && int(p.aim[0], 0, 13) && G && G.st[p.aim[0]][0] === 1 - me ? [p.aim[0], ...K.clampV(p.aim[1], p.aim[2])] : null;
 }
 let wait = 0;
 function take(n) { // 손님: 방장의 기록을 따라간다. 아직 돌이 구르는 중이면 끝까지 보고 넘어간다
   clearTimeout(wait); if (S && G && n.k !== k && G.mv && n.ph === 'play') { wait = setTimeout(() => take(n), 200); return; }
-  const o = S; S = n; let bad = false; if (pend && (S.k !== k || S.log.length > pend.n)) { bad = S.k === k && String(S.log[pend.n]) !== String(pend.sh); pend = null; }
-  if (S.ph !== 'set' && S.k !== k) load(); if (S.ph !== 'set' && S.k === k && (bad || G.n > logOf().length)) { load(); while (G.n < S.log.length) { K.shoot(G, S.log[G.n]); K.run(G); } }
+  const o = S; S = n; if (S.game && S.ph !== 'set' && (X_ ? X_ === GM[S.game] || S.k !== k : true)) { if (S.k !== k) load(); else if (X_ && X_.sync) X_.sync(); if (S.ph === 'play' && (!o || o.ph !== 'play')) okMe = false; hold(); bars(); view(); return; }
+  let bad = false; if (pend && (S.k !== k || S.log.length > pend.n)) { bad = S.k === k && String(S.log[pend.n]) !== String(pend.sh); pend = null; }
+  if (S.ph !== 'set' && S.k !== k) load(); if (X_) { hold(); bars(); view(); return; } if (S.ph !== 'set' && S.k === k && (bad || G.n > logOf().length)) { load(); while (G.n < S.log.length) { K.shoot(G, S.log[G.n]); K.run(G); } }
   if (G && S.log.length - G.n > 2) while (G.n < S.log.length - 1) { if (G.mv) K.run(G); K.shoot(G, S.log[G.n]); K.run(G); }
   if (S.ph === 'play' && (!o || o.ph !== 'play')) okMe = false; hold(); bars(); view();
 }
@@ -125,15 +137,15 @@ function go() { if (S.ph === 'end') { S.sc = [0, 0]; S.first = 1 - S.first; } be
 Net.on = what => {
   if (what === 'here' || what === 'ready') { if (what === 'ready' && Net.ready === 'ok') { back(); if (mode === 'home' && Net.hash()) enter(); } if (mode === 'home' || mode === 'seek') view(); return; }
   if (what === 'full') { mode = 'seek'; view(); return; }
-  if (what === 'match') { mode = 'net'; me = Net.host ? 0 : 1; lost = false; quit = false; G = null; k = -1; okMe = okOp = false; emo = 0; held = null; S = Net.host ? fresh('set') : null; Net.say({ f: pick.f, ok: null, s: null, em: null }); wakeUp(); push(); tone(660, .12, .2); setTimeout(() => tone(990, .18, .2), 120); return; }
+  if (what === 'match') { mode = 'net'; me = Net.host ? 0 : 1; lost = false; quit = false; G = X_ = null; k = -1; okMe = okOp = false; emo = 0; held = null; S = Net.host ? fresh('set') : null; Net.say({ f: pick.f, ok: null, s: null, em: null }); wakeUp(); push(); tone(660, .12, .2); setTimeout(() => tone(990, .18, .2), 120); return; }
   if (mode !== 'net') return;
   if (what === 'got' || what === 'back') return got(); if (what === 'gone') { lost = true; aim = null; } if (what === 'left') { lost = 'left'; aim = null; } view();
 };
-const enter = () => { mode = 'seek'; S = G = null; Net.seek(Net.hash()); bars(); view(); }, unhash = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
-async function invite() { const url = Net.link(); try { if (navigator.share) { await navigator.share({ title: '알까기 한 판 하자!', url }); return; } } catch (e) { if (e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(url); copied = '링크를 복사했어요. 카톡에 붙여 넣으세요!'; } catch (e) { copied = url; } view(); }
+const enter = () => { mode = 'seek'; S = G = X_ = null; Net.seek(Net.hash()); bars(); view(); }, unhash = () => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
+async function invite() { const url = Net.link(); try { if (navigator.share) { await navigator.share({ title: '한판 하자!', url }); return; } } catch (e) { if (e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(url); copied = '링크를 복사했어요. 카톡에 붙여 넣으세요!'; } catch (e) { copied = url; } view(); }
 const qr = () => { const q = qrcode(0, 'M'); q.addData(Net.link()); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); };
 let copied = '', tried = false;
-function back() { if (tried) return; tried = true; let o = null; try { o = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) {} if (!o || !o.vs || !o.code || Net.hash() && Net.hash() !== o.code || Date.now() - o.t > 6e5 || mode !== 'home') return; mode = 'net'; me = o.host ? 0 : 1; emo = null; lost = true; S = o.host ? clean(o.S) : null; Net.resume(o); if (S) { if (S.ph === 'play' || S.ph === 'rend') { const s = S; load(); while (G.n < s.log.length) { K.shoot(G, s.log[G.n]); K.run(G); } if (S.ph === 'rend') { S.first = 1 - S.first; begin(); } } push(); } view(); bars(); }
+function back() { if (tried) return; tried = true; let o = null; try { o = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) {} if (!o || !o.vs || !o.code || Net.hash() && Net.hash() !== o.code || Date.now() - o.t > 6e5 || mode !== 'home') return; mode = 'net'; me = o.host ? 0 : 1; emo = null; lost = true; S = o.host ? clean(o.S) : null; Net.resume(o); if (S) { if (S.ph === 'play' || S.ph === 'rend') { const s = S; load(); while (G && G.n < s.log.length) { K.shoot(G, s.log[G.n]); K.run(G); } if (S.ph === 'rend') { S.first = 1 - S.first; begin(); } else if (S.game === 2) begin(); } push(); } view(); bars(); }
 let wl = null; const wakeUp = async () => { try { wl = await navigator.wakeLock.request('screen'); } catch (e) {} }; document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'net') wakeUp(); });
 
 /* ---------- 창과 막대 ---------- */
@@ -141,27 +153,30 @@ const SAYS = ['좋아!', '으악!', '아깝다', '잘한다'];
 const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } }, bt = (a, t, c, x) => `<button class="bt ${c || ''}" data-a="${a}" ${x || ''}>${t}</button>`;
 function bubble(i, mine) { document.querySelectorAll('.say').forEach(e => e.remove()); const d = document.createElement('div'); d.className = 'say ' + (mine ? 'b' : 't'); d.textContent = SAYS[i]; document.body.append(d); tone(mine ? 600 : 760, .08, .12); setTimeout(() => d.remove(), 1800); }
 function bars() {
-  const T = $('#top'), D = $('#bot'); if (!S || !G || S.ph === 'set') { put(T, ''); put(D, ''); return; } const c = K.left(G), tn = S.ph === 'play' && K.result(G) < 0 && !G.mv ? turn() : -1;
+  const T = $('#top'), D = $('#bot'); if (!S || !G && !X_ || S.ph === 'set') { put(T, ''); put(D, ''); return; } if (X_) { const x = X_, tn = S.ph === 'play' ? x.turn() : -1, wide = W >= V, pl = (w, tm) => `<div class="pl ${tn === w || tn < 0 ? 'on' : ''}"><span class="dol k${w}">${x.num ? S.sc[w] : ''}</span><span><b>${names(w)}${x.need === 2 ? `<span class="win">${[0, 1].map(i => `<i class="${S.sc[w] > i ? 'y' : ''}"></i>`).join('')}</span>` : ''}</b><small>${x.sub(w)}</small></span>${x.clock && (tn === w || tn < 0 && tm) && mode !== 'two' || x === GM[2] && tm ? `<span class="tm ${S.t <= 5 ? 'h' : ''}">${S.t}</span>` : ''}</div>`, b = mode === 'two' ? 0 : me; put(T, pl(1 - b, true)); put(D, pl(b) + (S.ph === 'play' && !lost && x.bar ? x.bar() : '') + (mode === 'net' ? '<button class="ic" data-a="talk">말</button>' : '') + '<button class="ic" data-a="menu" aria-label="메뉴">≡</button>'); return; }
+  const c = K.left(G), tn = S.ph === 'play' && K.result(G) < 0 && !G.mv ? turn() : -1;
   const pl = w => `<div class="pl ${tn === w ? 'on' : ''}"><span class="dol k${w}">${c[w]}</span><span><b>${names(w)}<span class="win">${[0, 1].map(i => `<i class="${S.sc[w] > i ? 'y' : ''}"></i>`).join('')}</span></b><small>${tn === w ? (w === me || mode === 'two' ? '돌을 당겼다 놓아요' : '치는 중') : `돌 ${c[w]}개`}</small></span>${tn === w && mode !== 'two' ? `<span class="tm ${S.t <= 5 ? 'h' : ''}">${S.t}</span>` : ''}</div>`;
   const b = mode === 'two' ? 0 : me; put(T, pl(1 - b)); put(D, pl(b) + (mode === 'net' ? `<button class="ic" data-a="talk">말</button>` : '') + `<button class="ic" data-a="menu" aria-label="메뉴">≡</button>`);
 }
 const mini = (i, map) => { const M = K.MAPS[i]; return `<svg viewBox="0 0 100 100" aria-hidden="true">${map ? `<rect width="100" height="100" rx="6" fill="${i === 1 ? '#bfe4f0' : '#e2ae62'}"/><path d="M20 4V96M40 4V96M60 4V96M80 4V96M4 20H96M4 40H96M4 60H96M4 80H96" stroke="${i === 1 ? '#5a93ab' : '#8a5a24'}" stroke-width="2"/>${M.hole ? '<circle cx="50" cy="50" r="17" fill="#1c0f06"/>' : ''}${M.pegs ? M.pegs.map(p => `<circle cx="${p[0] / 10}" cy="${p[1] / 10}" r="8" fill="#b5342b"/>`).join('') : ''}` : K.FORMS[i].p.map(p => `<circle cx="${p[0] / 10}" cy="${(p[1] - 560) / 4.4}" r="6.5" fill="currentColor"/>`).join('')}</svg>`; };
-const pickMap = on => `<p class="lb">판${on ? '' : ' (친구가 골라요)'}</p><div class="pick" ${on ? '' : 'data-off'}>${K.MAPS.map((m, i) => `<button class="${(on ? pick.map : S.map) === i ? 'on' : ''}" data-a="${on ? 'map' : ''}" data-i="${i}">${mini(i, 1)}${m.name}</button>`).join('')}</div><p class="sm">${K.MAPS[on ? pick.map : S.map].text}</p>`, pickF = () => `<p class="lb">돌 놓는 모양</p><div class="pick">${K.FORMS.map((m, i) => `<button class="${pick.f === i ? 'on' : ''}" data-a="form" data-i="${i}">${mini(i)}${m.name}</button>`).join('')}</div>`;
+const pickG = (on, cur) => `<div class="pick g" ${on ? '' : 'data-off'}>${[0, 1, 2, 3].map(i => `<button class="${cur === i ? 'on' : ''}" data-a="${on ? 'game' : ''}" data-i="${i}">${i ? GM[i].icon : mini(0, 1).replace('</svg>', '<circle cx="34" cy="66" r="13" fill="#222429"/><circle cx="66" cy="34" r="13" fill="#f7f2e6"/></svg>')}${nameOf(i)}</button>`).join('')}</div>`;
+const pickMap = on => { const g = on ? pick.game : S.game, L = mapsOf(g), c = Math.min(on ? pick.maps[g] : S.map, L.length - 1); return `<p class="lb">${on ? '판' : '게임과 판 (친구가 골라요)'}</p>${on ? '' : pickG(false, g)}<div class="pick" ${on ? '' : 'data-off'}>${L.map((m, i) => `<button class="${c === i ? 'on' : ''}" data-a="${on ? 'map' : ''}" data-i="${i}">${m.svg || mini(i, 1)}${m.name}</button>`).join('')}</div><p class="sm">${L[c].text}</p>`; }, pickF = () => (mode === 'net' ? S.game : pick.game) ? '' : `<p class="lb">돌 놓는 모양</p><div class="pick">${K.FORMS.map((m, i) => `<button class="${pick.f === i ? 'on' : ''}" data-a="form" data-i="${i}">${mini(i)}${m.name}</button>`).join('')}</div>`;
+const howG = () => X_ && S ? GM.indexOf(X_) : mode === 'net' && S && !G ? S.game : mode === 'home' || mode === 'pre' ? pick.game : 0;
 let menuOn = false, talkOn = false, howOn = false;
 function view() {
   document.body.classList.toggle('h', mode === 'home' && !howOn); let h = '', dim = true; const r = Net.ready;
-  if (howOn) h = `<div class="box"><h2>노는 방법</h2><p>내 돌을 손가락으로 <b>당겼다 놓으면</b> 반대쪽으로 날아가요. 많이 당길수록 세요. 옆이 좁으면 돌을 톡 고른 뒤 빈 곳에서 당겨도 돼요.</p><p>상대 돌을 모두 판 밖으로 떨어뜨리면 이겨요. 내 돌도 떨어지니 조심!</p><p>한 번씩 번갈아 치고, 두 판을 먼저 이기면 승리예요. 오래 끌면 판이 점점 줄어들어요.</p>${bt('howx', '알겠어요')}</div>`;
-  else if (mode === 'home') { dim = false; h = `<div class="home"><h1>알까기</h1><div class="box">${r === 'ok' ? bt('seek', '친구 부르기', 'r') + '<p class="sm">링크를 보내면 친구는 누르기만 하면 돼요</p>' : r === 'wait' ? bt('', '연결 준비 중…', 'r', 'disabled') : '<p class="sm"><b>지금은 다른 폰과 이을 수 없어요.</b><br>크롬이나 사파리로 열어 보세요.</p>'}<div class="two">${bt('bot', '컴퓨터와 연습')}${bt('two', '한 폰으로 둘이')}</div>${bt('how', '노는 방법', 'w')}</div></div>`; }
+  if (howOn) h = `<div class="box"><h2>${nameOf(howG())}</h2>${howG() ? GM[howG()].how : `<p>내 돌을 손가락으로 <b>당겼다 놓으면</b> 반대쪽으로 날아가요. 많이 당길수록 세요. 옆이 좁으면 돌을 톡 고른 뒤 빈 곳에서 당겨도 돼요.</p><p>상대 돌을 모두 판 밖으로 떨어뜨리면 이겨요. 내 돌도 떨어지니 조심!</p><p>한 번씩 번갈아 치고, 두 판을 먼저 이기면 승리예요. 오래 끌면 판이 점점 줄어들어요.</p>`}${bt('howx', '알겠어요')}</div>`;
+  else if (mode === 'home') { dim = false; h = `<div class="home"><h1>친구랑 한판</h1><div class="box">${pickG(true, pick.game)}${r === 'ok' ? bt('seek', '친구 부르기', 'r') + '<p class="sm">링크를 보내면 친구는 누르기만 하면 돼요</p>' : r === 'wait' ? bt('', '연결 준비 중…', 'r', 'disabled') : '<p class="sm"><b>지금은 다른 폰과 이을 수 없어요.</b><br>크롬이나 사파리로 열어 보세요.</p>'}<div class="two">${bt('bot', '컴퓨터와 연습')}${bt('two', '한 폰으로 둘이')}</div>${bt('how', '노는 방법', 'w')}</div></div>`; }
   else if (mode === 'seek') h = `<div class="box">${Net.bad === 'full' ? '<h2>자리가 없어요</h2><p>이 방에서는 벌써 두 명이 하고 있어요.</p>' : Net.host ? `<h2>친구를 불러요</h2>${bt('invite', '초대 링크 보내기', 'r')}${copied ? `<p class="sm" style="user-select:text;-webkit-user-select:text;word-break:break-all"><b>${copied}</b></p>` : ''}<p class="sm">옆에 있으면 친구 폰 카메라로 비춰도 돼요</p><div class="qr">${qr()}</div><p class="dots"><i></i><i></i><i></i></p><p class="sm">${Net.net ? '친구가 들어오면 바로 시작돼요. 이 화면을 켜 두세요.' : '방을 여는 중이에요'}</p>` : `<h2>친구 방에 들어가요</h2><p class="dots"><i></i><i></i><i></i></p><p>${Net.bad === 'none' ? '친구가 잠깐 자리를 비웠어요.<br>친구 폰에 게임 화면이 켜지면 이어져요.' : '잇는 중이에요. 조금만 기다려요.'}</p>`}${Net.slow && !Net.net ? '<p class="sm"><b>연결이 잘 안 돼요.</b> 와이파이를 끄고 데이터로 해 보세요.</p>' : ''}${bt('home', '그만두기', 'w')}</div>`;
-  else if (mode === 'pre') h = `<div class="box"><h2>${pre === 'bot' ? '컴퓨터와 연습' : '한 폰으로 둘이'}</h2>${pickMap(true)}${pickF()}${pre === 'bot' ? `<p class="lb">컴퓨터 실력</p><div class="pick" style="grid-template-columns:repeat(3,1fr)">${['살살', '보통', '고수'].map((t, i) => `<button class="${pick.lv === i ? 'on' : ''}" data-a="lv" data-i="${i}">${t}</button>`).join('')}</div>` : ''}${bt('start', '시작!', 'r')}${bt('home', '뒤로', 'w')}</div>`;
+  else if (mode === 'pre') h = `<div class="box"><h2>${nameOf(pick.game)}</h2>${pickMap(true)}${pickF()}${pre === 'bot' ? `<p class="lb">컴퓨터 실력</p><div class="pick" style="grid-template-columns:repeat(3,1fr)">${['살살', '보통', '고수'].map((t, i) => `<button class="${pick.lv === i ? 'on' : ''}" data-a="lv" data-i="${i}">${t}</button>`).join('')}</div>` : ''}${bt('start', '시작!', 'r')}${bt('home', '뒤로', 'w')}</div>`;
   else if (lost === 'left') h = `<div class="box"><h2>친구가 나갔어요</h2>${bt('seek', '새 방 만들기', 'r')}${bt('home', '처음으로', 'w')}</div>`;
   else if (lost) h = `<div class="box"><h2>친구를 기다려요</h2><p class="dots"><i></i><i></i><i></i></p><p>친구 폰 화면이 꺼졌거나 연결이 느려요. 돌아오면 이어서 해요.</p>${bt('home', '그만두기', 'w')}</div>`;
   else if (mode === 'net' && !S) h = `<div class="box"><h2>친구를 만났어요!</h2><p class="dots"><i></i><i></i><i></i></p></div>`;
-  else if (S.ph === 'set') h = `<div class="box"><h2>친구를 만났어요!</h2><p class="pair"><span class="dol k${me}"></span>내 돌은 ${me ? '흰 돌' : '검은 돌'}</p>${pickMap(Net.host)}${pickF()}${okMe ? bt('', '친구를 기다리는 중…', 'r', 'disabled') : bt('ok', '준비 끝!', 'r')}${Net.host && okOp && !okMe ? '<p class="sm"><b>친구는 준비됐어요</b></p>' : ''}${bt('home', '나가기', 'w')}</div>`;
-  else if ((S.ph === 'end' || S.ph === 'rend') && idle()) {
+  else if (S.ph === 'set') h = `<div class="box"><h2>친구를 만났어요!</h2><p class="pair"><span class="dol k${me}"></span>내 돌은 ${me ? '흰 돌' : '검은 돌'}</p>${Net.host ? pickG(true, pick.game) : ''}${pickMap(Net.host)}${pickF()}${okMe ? bt('', '친구를 기다리는 중…', 'r', 'disabled') : bt('ok', '준비 끝!', 'r')}${Net.host && okOp && !okMe ? '<p class="sm"><b>친구는 준비됐어요</b></p>' : ''}${bt('home', '나가기', 'w')}</div>`;
+  else if ((S.ph === 'end' || S.ph === 'rend') && (G || X_) && idle()) {
     const w = S.w, t = w === 2 ? '비겼어요' : mode === 'two' ? `${names(w)} 승리!` : w === me ? '이겼어요!' : '졌어요'; if (seen !== S.k + S.ph) { seen = S.k + S.ph; const up = w === me || mode === 'two'; [0, 1, 2].forEach(i => setTimeout(() => tone(up ? [523, 659, 784][i] : [440, 370, 294][i], .22, .2, 'triangle'), i * 140)); }
-    if (S.ph === 'rend') { dim = false; note(t, `${S.sc[mode === 'two' ? 0 : me]} : ${S.sc[mode === 'two' ? 1 : 1 - me]}  다음 판으로!`, 3000); }
-    else h = `<div class="box"><h2>${mode === 'two' ? t : w === me ? '최종 승리!' : '아쉽게 졌어요'}</h2><p class="pair"><span class="dol k0">${S.sc[0]}</span>:<span class="dol k1">${S.sc[1]}</span></p>${mode === 'net' && Net.host || mode !== 'net' ? pickMap(true) : pickMap(false)}${pickF()}${okMe ? bt('', '친구를 기다리는 중…', 'r', 'disabled') : bt('ok', '한 번 더!', 'r')}${bt('home', '처음으로', 'w')}</div>`;
+    if (S.ph === 'rend') { dim = false; note(X_ && X_.win && mode !== 'two' && w < 2 ? X_.win(w === me) : t, `${S.sc[mode === 'two' ? 0 : me]} : ${S.sc[mode === 'two' ? 1 : 1 - me]}${X_ === GM[1] ? '' : '  다음 판으로!'}`, (X_ ? X_.rest : 3600) - 500); }
+    else h = `<div class="box"><h2>${mode === 'two' ? t : w === me ? '최종 승리!' : '아쉽게 졌어요'}</h2><p class="pair"><span class="dol k0">${S.sc[0]}</span>:<span class="dol k1">${S.sc[1]}</span></p>${mode === 'net' && !Net.host ? pickMap(false) : pickG(true, pick.game) + pickMap(true)}${pickF()}${okMe ? bt('', '친구를 기다리는 중…', 'r', 'disabled') : bt('ok', '한 번 더!', 'r')}${bt('home', '처음으로', 'w')}</div>`;
   }
   if (!h && talkOn) h = `<div class="box"><h2>한마디</h2><div class="two">${SAYS.map((s, i) => bt('say', s, 'w', `data-i="${i}"`)).join('')}</div>${bt('close', '닫기')}</div>`;
   if (!h && menuOn) h = `<div class="box"><h2>잠깐!</h2>${bt('close', '계속하기', 'r')}${bt('mute', mute ? '소리 켜기' : '소리 끄기')}${bt('how', '노는 방법')}${bt('home', '그만두고 처음으로', 'w')}</div>`;
@@ -173,25 +188,29 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; wake(); const a = b.dataset.a, i = +b.dataset.i; if (!a) return; tone(700, .04, .1, 'triangle');
   if (a === 'how') howOn = true; if (a === 'howx') howOn = false; if (a === 'mute') mute = !mute; if (a === 'menu') menuOn = true; if (a === 'talk') talkOn = true; if (a === 'close') menuOn = talkOn = false;
   if (a === 'say') { talkOn = false; bubble(i, true); Net.say({ em: [Date.now() % 1e6, i] }); }
-  if (a === 'home') { if (mode === 'net' || mode === 'seek') Net.reset(); unhash(); mode = 'home'; S = G = null; k = -1; lost = menuOn = talkOn = false; hold(); demo(); bars(); }
-  if (a === 'seek') { mode = 'seek'; S = G = null; lost = false; copied = ''; unhash(); bars(); Net.seek(); }
+  if (a === 'x' && X_ && X_.act) X_.act(b.dataset.x);
+  if (a === 'game') { pick.game = i; keep(); if (S && mode === 'net' && Net.host) { setGame(); push(); } }
+  if (a === 'home') { if (mode === 'net' || mode === 'seek') Net.reset(); unhash(); mode = 'home'; S = G = X_ = null; k = -1; lost = menuOn = talkOn = false; hold(); demo(); bars(); }
+  if (a === 'seek') { mode = 'seek'; S = G = X_ = null; lost = false; copied = ''; unhash(); bars(); Net.seek(); }
   if (a === 'invite') invite();
   if (a === 'bot' || a === 'two') { pre = a; mode = 'pre'; }
-  if (a === 'map') { pick.map = i; keep(); if (S && mode === 'net' && Net.host) { S.map = i; push(); } } if (a === 'lv') { pick.lv = i; keep(); }
+  if (a === 'map') { pick.maps[pick.game] = i; keep(); if (S && mode === 'net' && Net.host) { S.map = i; push(); } } if (a === 'lv') { pick.lv = i; keep(); }
   if (a === 'form') { pick.f = i; keep(); if (mode === 'net') { if (Net.host) { S.f[0] = i; push(); } else Net.say({ f: i }); } }
   if (a === 'start') { mode = pre; me = 0; S = fresh('play'); S.f = [pick.f, pre === 'two' ? pick.f : Math.random() * 4 | 0]; okMe = false; begin(); }
-  if (a === 'ok') { if (mode !== 'net') { S.map = pick.map; S.f = [pick.f, mode === 'two' ? pick.f : Math.random() * 4 | 0]; go(); } else { okMe = true; if (Net.host) { S.map = pick.map; if (okOp) go(); } else Net.say({ ok: S.k, f: pick.f }); } }
+  if (a === 'ok') { if (mode !== 'net') { setGame(); S.f = [pick.f, mode === 'two' ? pick.f : Math.random() * 4 | 0]; go(); } else { okMe = true; if (Net.host) { setGame(); if (okOp) go(); } else Net.say({ ok: S.k, f: pick.f }); } }
   view();
 });
 /* ---------- 당겨서 치기 ---------- */
 cv.addEventListener('pointerdown', e => {
-  wake(); if (!canShoot() || ov._h) return; const [x, y] = bx(e.clientX, e.clientY); let at = -1, d = 78 * 78; G.st.forEach((s, i) => { const q = (s[1] - x) ** 2 + (s[2] - y) ** 2; if (s[5] && s[0] === turn() && q < d) { d = q; at = i; } }); if (at < 0) { const s = G.st[sel]; if (!s || !s[5] || s[0] !== turn()) return; at = sel; } sel = at; aim = { i: at, id: e.pointerId, x, y, v: null }; try { cv.setPointerCapture(e.pointerId); } catch (er) {} tone(420, .04, .1, 'triangle');
+  wake(); if (X_) { if (!ov._h && S && S.ph === 'play') { X_.down(e.pointerId, e.clientX, e.clientY); try { cv.setPointerCapture(e.pointerId); } catch (er) {} } return; }
+  if (!canShoot() || ov._h) return; const [x, y] = bx(e.clientX, e.clientY); let at = -1, d = 78 * 78; G.st.forEach((s, i) => { const q = (s[1] - x) ** 2 + (s[2] - y) ** 2; if (s[5] && s[0] === turn() && q < d) { d = q; at = i; } }); if (at < 0) { const s = G.st[sel]; if (!s || !s[5] || s[0] !== turn()) return; at = sel; } sel = at; aim = { i: at, id: e.pointerId, x, y, v: null }; try { cv.setPointerCapture(e.pointerId); } catch (er) {} tone(420, .04, .1, 'triangle');
 });
-cv.addEventListener('pointermove', e => { if (!aim || e.pointerId !== aim.id) return; const [x, y] = bx(e.clientX, e.clientY), dx = aim.x - x, dy = aim.y - y, d = Math.sqrt(dx * dx + dy * dy), p = Math.min(1, d / 260); aim.v = d < 22 ? null : K.clampV(dx / d * p * K.VMAX, dy / d * p * K.VMAX); if (mode === 'net') Net.say({ aim: aim.v ? [aim.i, ...aim.v] : null }); });
-const up = (e, off) => { if (!aim || e.pointerId !== aim.id) return; const a = aim; aim = null; if (mode === 'net') Net.say({ aim: null }); if (off || !a.v || !canShoot()) return; hit([turn(), a.i, a.v[0], a.v[1]]); };
+cv.addEventListener('pointermove', e => { if (X_) { if (S && S.ph === 'play') X_.move(e.pointerId, e.clientX, e.clientY); return; } if (!aim || e.pointerId !== aim.id) return; const [x, y] = bx(e.clientX, e.clientY), dx = aim.x - x, dy = aim.y - y, d = Math.sqrt(dx * dx + dy * dy), p = Math.min(1, d / 260); aim.v = d < 22 ? null : K.clampV(dx / d * p * K.VMAX, dy / d * p * K.VMAX); if (mode === 'net') Net.say({ aim: aim.v ? [aim.i, ...aim.v] : null }); });
+addEventListener('keydown', e => { if (X_ && X_.key && S && S.ph === 'play' && !ov._h) X_.key(e.key); });
+const up = (e, off) => { if (X_) { X_.up(e.pointerId); return; } if (!aim || e.pointerId !== aim.id) return; const a = aim; aim = null; if (mode === 'net') Net.say({ aim: null }); if (off || !a.v || !canShoot()) return; hit([turn(), a.i, a.v[0], a.v[1]]); };
 cv.addEventListener('pointerup', e => up(e)); cv.addEventListener('pointercancel', e => up(e, true)); document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('touchmove', e => { if (!e.target.closest('#ov')) e.preventDefault(); }, { passive: false });
 function demo() { G = K.setup(0, [2, 1]); [[3, 520, 470], [9, 470, 395], [0, 610, 640]].forEach(([i, x, y]) => { G.st[i][1] = x; G.st[i][2] = y; }); }
 addEventListener('hashchange', () => { if (Net.hash() && mode !== 'net') enter(); }); addEventListener('resize', fit); fit(); demo(); view(); requestAnimationFrame(frame);
 if (Net.ready !== 'wait') Net.on('ready'); // 화면 파일이 늦게 도착해 신호를 놓쳤을 때
-if (/[?&]dev/.test(location.href)) window.__ak = { get S() { return S; }, get G() { return G; }, get me() { return me; }, get idle() { return idle(); }, get my() { return canShoot(); }, hit, sx: (x, y) => sx(x, y), get mode() { return mode; } };
+if (/[?&]dev/.test(location.href)) window.__ak = { get S() { return S; }, get G() { return G; }, get me() { return me; }, get idle() { return idle(); }, get my() { return canShoot(); }, hit, sx: (x, y) => sx(x, y), get mode() { return mode; }, get X() { return X_; }, area: () => A.area() };
 }
