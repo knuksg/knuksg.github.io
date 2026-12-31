@@ -41,3 +41,4 @@ h1,h2{font-family:"Song Myung",serif;font-weight:400;margin:0;line-height:1.08}
 @media (max-width:420px){.bar{gap:5px;padding:0 5px}.ic{padding:0 8px;min-width:38px}#bot .pl{gap:7px;padding:6px 9px 6px 6px}#bot .dol{width:36px;height:36px;font-size:17px}#bot .tm{min-width:24px}}
 .pick.g{gap:6px}.pick.g button{padding:6px 1px 5px;font-size:13px}.pick.g svg{max-width:46px;margin-bottom:2px}
 .home h1{font-size:clamp(40px,12vw,76px)}
+.pick.g{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.pick.g button{font-size:clamp(10.5px,3vw,13px);letter-spacing:-.06em;padding:5px 0;white-space:nowrap}
