@@ -1,13 +1,13 @@
 /* 화면과 진행. 방장(host)이 기록(S.log)을 가지고, 두 폰은 같은 기록을 각자 똑같이 돌려 본다 */
 {
 const $ = s => document.querySelector(s), cv = $('#cv'), cx = cv.getContext('2d'), ov = $('#ov'), KEY = 'alkkagi-1', LIM = 25, NEED = 2;
+const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
 let mode = 'home', me = 0, S = null, G = null, k = -1, lg = [], pend = null, pick = { map: 0, f: 0, lv: 1, game: 0, maps: [0, 0, 0, 0] }, X_ = null, aim = null, oaim = null, acc = 0, last = 0, fx = [], falls = [], shakeT = 0, paintDt = 0, left = LIM, seen = '', emo = 0, thinkAt = 0, endAt = 0, lost = false, quit = false, okMe = false, okOp = false, mute = false, noteT = 0;
 try { Object.assign(pick, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
-if (!Array.isArray(pick.maps) || pick.maps.length !== 4) pick.maps = [pick.map | 0, 0, 0, 0]; if (![0, 1, 2, 3].includes(pick.game)) pick.game = 0;
+const NG = window.GAMES.length; if (!Array.isArray(pick.maps)) pick.maps = []; pick.maps = Array.from({ length: NG }, (_, i) => int(pick.maps[i], 0, 3) ? pick.maps[i] : 0); if (!int(pick.game, 0, NG - 1)) pick.game = 0;
 const GM = window.GAMES, mapsOf = g => g ? GM[g].maps : K.MAPS, need = () => X_ ? X_.need : NEED, nameOf = g => g ? GM[g].name : '알까기', setGame = () => { S.game = pick.game; S.map = Math.min(pick.maps[pick.game], mapsOf(pick.game).length - 1); };
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) {} };
 const hold = () => { try { sessionStorage.setItem(KEY, JSON.stringify(mode === 'net' ? { id: Net.id, vs: Net.vs, host: Net.host, code: Net.code, S, t: Date.now() } : null)); } catch (e) {} };
-const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
 
 /* ---------- 소리 ---------- */
 let ac = null;
@@ -65,6 +65,8 @@ function dropped(f, t) { const a = (t - f.t) / 700; stone(f.w, f.x + f.vx * Math
 /* ---------- 다른 게임에 빌려주는 것 ---------- */
 const A = { get S() { return S; }, get me() { return me; }, get mode() { return mode; }, get host() { return host(); }, get dpr() { return dpr; }, get lv() { return pick.lv; }, tone, clack, buzz, note: (a, b, c) => note(a, b, c), bars: () => bars(), push: () => push(), say: g => Net.say({ g }), send: s => Net.say({ s }), shake: ms => { shakeT = performance.now() + ms; },
   area: () => W >= V ? { x: W * .2, y: 14, w: W * .6, h: V - 28 } : { x: 0, y: T0 + 84, w: W, h: V - T0 - B0 - 168 },
+  side: () => { const y = $('#top').getBoundingClientRect().bottom + 14, x = W * .25, w = W * .47; return { x, w, bx: 12, by: y, bw: x - 24, bh: V - y - 14 }; },
+  stoneOn: (c, w, x, y, r) => c.drawImage(dol[w], x - r, y - r, r * 2, r * 2),
   stone: (w, x, y, r) => { cx.fillStyle = '#0005'; cx.beginPath(); cx.arc(x + r * .12, y + r * .2, r, 0, 7); cx.fill(); cx.drawImage(dol[w], x - r, y - r, r * 2, r * 2); } };
 /* ---------- 진행 ---------- */
 const host = () => mode !== 'net' || Net.host, logOf = () => pend && S.log.length === pend.n ? S.log.concat([pend.sh]) : S.log, turn = () => X_ ? X_.turn() : (S.first + (G ? G.n : 0)) % 2;
@@ -104,12 +106,12 @@ function tick(dt, t) {
     }
   }
 }
-function finish(r) { S.w = r; if (r < 2) S.sc[r]++; S.ph = r < 2 && S.sc[r] >= need() ? 'end' : 'rend'; push(); const key = S.k; if (S.ph === 'rend') setTimeout(() => { if (S && S.k === key && S.ph === 'rend') { S.first = r < 2 ? 1 - r : 1 - S.first; begin(); } }, X_ ? X_.rest : 3600); }
+function finish(r) { S.w = r; if (r < 2) S.sc[r]++; S.ph = X_ && X_.coop || r < 2 && S.sc[r] >= need() ? 'end' : 'rend'; push(); const key = S.k; if (S.ph === 'rend') setTimeout(() => { if (S && S.k === key && S.ph === 'rend') { S.first = r < 2 ? 1 - r : 1 - S.first; begin(); } }, X_ ? X_.rest : 3600); }
 
 /* ---------- 두 폰 ---------- */
 function clean(x) { // 상대가 보낸 것은 모양을 확인하고 쓴다
-  if (!x || typeof x !== 'object' || !int(x.k, 0, 2e9) || !['set', 'play', 'rend', 'end'].includes(x.ph) || !int(x.game, 0, 3) || !int(x.map, 0, mapsOf(x.game).length - 1) || !Array.isArray(x.f) || !Array.isArray(x.sc) || !Array.isArray(x.log)) return null;
-  return { k: x.k, ph: x.ph, game: x.game, mv: (Array.isArray(x.mv) ? x.mv : []).slice(0, 300).filter(v => int(v, -1, 524)), map: x.map, f: [0, 1].map(i => int(x.f[i], 0, 3) ? x.f[i] : 0), sc: [0, 1].map(i => int(x.sc[i], 0, 9) ? x.sc[i] : 0), first: x.first === 1 ? 1 : 0, w: int(x.w, -1, 2) ? x.w : -1, t: int(x.t, 0, 99) ? x.t : LIM, log: x.log.slice(0, 200).map(shot).filter(Boolean) };
+  if (!x || typeof x !== 'object' || !int(x.k, 0, 2e9) || !['set', 'play', 'rend', 'end'].includes(x.ph) || !int(x.game, 0, NG - 1) || !int(x.map, 0, mapsOf(x.game).length - 1) || !Array.isArray(x.f) || !Array.isArray(x.sc) || !Array.isArray(x.log)) return null;
+  return { k: x.k, ph: x.ph, game: x.game, mv: (Array.isArray(x.mv) ? x.mv : []).slice(0, 1200).filter(v => int(v, -1, 2e7)), map: x.map, f: [0, 1].map(i => int(x.f[i], 0, 3) ? x.f[i] : 0), sc: [0, 1].map(i => int(x.sc[i], 0, 9) ? x.sc[i] : 0), first: x.first === 1 ? 1 : 0, w: int(x.w, -1, 2) ? x.w : -1, t: int(x.t, 0, 99) ? x.t : LIM, log: x.log.slice(0, 200).map(shot).filter(Boolean) };
 }
 const shot = a => Array.isArray(a) && int(a[0], 0, 1) && int(a[1], -1, 13) ? [a[0], a[1], ...K.clampV(a[2], a[3])] : null;
 let held = null;
@@ -159,14 +161,14 @@ function bars() {
   const b = mode === 'two' ? 0 : me; put(T, pl(1 - b)); put(D, pl(b) + (mode === 'net' ? `<button class="ic" data-a="talk">말</button>` : '') + `<button class="ic" data-a="menu" aria-label="메뉴">≡</button>`);
 }
 const mini = (i, map) => { const M = K.MAPS[i]; return `<svg viewBox="0 0 100 100" aria-hidden="true">${map ? `<rect width="100" height="100" rx="6" fill="${i === 1 ? '#bfe4f0' : '#e2ae62'}"/><path d="M20 4V96M40 4V96M60 4V96M80 4V96M4 20H96M4 40H96M4 60H96M4 80H96" stroke="${i === 1 ? '#5a93ab' : '#8a5a24'}" stroke-width="2"/>${M.hole ? '<circle cx="50" cy="50" r="17" fill="#1c0f06"/>' : ''}${M.pegs ? M.pegs.map(p => `<circle cx="${p[0] / 10}" cy="${p[1] / 10}" r="8" fill="#b5342b"/>`).join('') : ''}` : K.FORMS[i].p.map(p => `<circle cx="${p[0] / 10}" cy="${(p[1] - 560) / 4.4}" r="6.5" fill="currentColor"/>`).join('')}</svg>`; };
-const pickG = (on, cur) => `<div class="pick g" ${on ? '' : 'data-off'}>${[0, 1, 2, 3].map(i => `<button class="${cur === i ? 'on' : ''}" data-a="${on ? 'game' : ''}" data-i="${i}">${i ? GM[i].icon : mini(0, 1).replace('</svg>', '<circle cx="34" cy="66" r="13" fill="#222429"/><circle cx="66" cy="34" r="13" fill="#f7f2e6"/></svg>')}${nameOf(i)}</button>`).join('')}</div>`;
+const pickG = (on, cur) => `<div class="pick g" ${on ? '' : 'data-off'}>${Array.from({ length: NG }, (_, i) => i).map(i => `<button class="${cur === i ? 'on' : ''}" data-a="${on ? 'game' : ''}" data-i="${i}">${i ? GM[i].icon : mini(0, 1).replace('</svg>', '<circle cx="34" cy="66" r="13" fill="#222429"/><circle cx="66" cy="34" r="13" fill="#f7f2e6"/></svg>')}${nameOf(i)}</button>`).join('')}</div>`;
 const pickMap = on => { const g = on ? pick.game : S.game, L = mapsOf(g), c = Math.min(on ? pick.maps[g] : S.map, L.length - 1); return `<p class="lb">${on ? '판' : '게임과 판 (친구가 골라요)'}</p>${on ? '' : pickG(false, g)}<div class="pick" ${on ? '' : 'data-off'}>${L.map((m, i) => `<button class="${c === i ? 'on' : ''}" data-a="${on ? 'map' : ''}" data-i="${i}">${m.svg || mini(i, 1)}${m.name}</button>`).join('')}</div><p class="sm">${L[c].text}</p>`; }, pickF = () => (mode === 'net' ? S.game : pick.game) ? '' : `<p class="lb">돌 놓는 모양</p><div class="pick">${K.FORMS.map((m, i) => `<button class="${pick.f === i ? 'on' : ''}" data-a="form" data-i="${i}">${mini(i)}${m.name}</button>`).join('')}</div>`;
 const howG = () => X_ && S ? GM.indexOf(X_) : mode === 'net' && S && !G ? S.game : mode === 'home' || mode === 'pre' ? pick.game : 0;
 let menuOn = false, talkOn = false, howOn = false;
 function view() {
   document.body.classList.toggle('h', mode === 'home' && !howOn); let h = '', dim = true; const r = Net.ready;
   if (howOn) h = `<div class="box"><h2>${nameOf(howG())}</h2>${howG() ? GM[howG()].how : `<p>내 돌을 손가락으로 <b>당겼다 놓으면</b> 반대쪽으로 날아가요. 많이 당길수록 세요. 옆이 좁으면 돌을 톡 고른 뒤 빈 곳에서 당겨도 돼요.</p><p>상대 돌을 모두 판 밖으로 떨어뜨리면 이겨요. 내 돌도 떨어지니 조심!</p><p>한 번씩 번갈아 치고, 두 판을 먼저 이기면 승리예요. 오래 끌면 판이 점점 줄어들어요.</p>`}${bt('howx', '알겠어요')}</div>`;
-  else if (mode === 'home') { dim = false; h = `<div class="home"><h1>친구랑 한판</h1><div class="box">${pickG(true, pick.game)}${r === 'ok' ? bt('seek', '친구 부르기', 'r') + '<p class="sm">링크를 보내면 친구는 누르기만 하면 돼요</p>' : r === 'wait' ? bt('', '연결 준비 중…', 'r', 'disabled') : '<p class="sm"><b>지금은 다른 폰과 이을 수 없어요.</b><br>크롬이나 사파리로 열어 보세요.</p>'}<div class="two">${bt('bot', '컴퓨터와 연습')}${bt('two', '한 폰으로 둘이')}</div>${bt('how', '노는 방법', 'w')}</div></div>`; }
+  else if (mode === 'home') { dim = false; h = `<div class="home"><h1>친구랑 한판</h1><div class="box">${pickG(true, pick.game)}${r === 'ok' ? bt('seek', '친구 부르기', 'r') + '<p class="sm">링크를 보내면 친구는 누르기만 하면 돼요</p>' : r === 'wait' ? bt('', '연결 준비 중…', 'r', 'disabled') : '<p class="sm"><b>지금은 다른 폰과 이을 수 없어요.</b><br>크롬이나 사파리로 열어 보세요.</p>'}<div class="two">${bt('bot', '컴퓨터와 연습', '', GM[pick.game] && GM[pick.game].only ? 'disabled' : '')}${bt('two', '한 폰으로 둘이', '', GM[pick.game] && GM[pick.game].only ? 'disabled' : '')}</div>${bt('how', '노는 방법', 'w')}</div></div>`; }
   else if (mode === 'seek') h = `<div class="box">${Net.bad === 'full' ? '<h2>자리가 없어요</h2><p>이 방에서는 벌써 두 명이 하고 있어요.</p>' : Net.host ? `<h2>친구를 불러요</h2>${bt('invite', '초대 링크 보내기', 'r')}${copied ? `<p class="sm" style="user-select:text;-webkit-user-select:text;word-break:break-all"><b>${copied}</b></p>` : ''}<p class="sm">옆에 있으면 친구 폰 카메라로 비춰도 돼요</p><div class="qr">${qr()}</div><p class="dots"><i></i><i></i><i></i></p><p class="sm">${Net.net ? '친구가 들어오면 바로 시작돼요. 이 화면을 켜 두세요.' : '방을 여는 중이에요'}</p>` : `<h2>${Net.wait() > 5 ? '친구를 기다려요' : '친구 방에 들어가요'}</h2><p class="dots"><i></i><i></i><i></i></p><p>${Net.net && Net.wait() > 5 ? '친구 폰에 <b>게임 화면이 켜져 있어야</b> 이어져요.<br>친구가 카톡을 보고 있다면 게임으로 돌아오라고 해 주세요.' : Net.net ? '친구 폰과 잇는 중이에요.' : '들어가는 길을 여는 중이에요.'}</p>`}${Net.bad !== 'full' && Net.wait() > 9 && !Net.net ? '<p class="sm"><b>연결이 잘 안 돼요.</b> 와이파이를 끄고 데이터로 해 보세요.</p>' : ''}${Net.bad !== 'full' && Net.wait() > 5 ? `<p class="sm">${Net.diag()}</p>` : ''}${bt('home', '그만두기', 'w')}</div>`;
   else if (mode === 'pre') h = `<div class="box"><h2>${nameOf(pick.game)}</h2>${pickMap(true)}${pickF()}${pre === 'bot' ? `<p class="lb">컴퓨터 실력</p><div class="pick" style="grid-template-columns:repeat(3,1fr)">${['살살', '보통', '고수'].map((t, i) => `<button class="${pick.lv === i ? 'on' : ''}" data-a="lv" data-i="${i}">${t}</button>`).join('')}</div>` : ''}${bt('start', '시작!', 'r')}${bt('home', '뒤로', 'w')}</div>`;
   else if (lost === 'left') h = `<div class="box"><h2>친구가 나갔어요</h2>${bt('seek', '새 방 만들기', 'r')}${bt('home', '처음으로', 'w')}</div>`;
@@ -174,9 +176,9 @@ function view() {
   else if (mode === 'net' && !S) h = `<div class="box"><h2>친구를 만났어요!</h2><p class="dots"><i></i><i></i><i></i></p></div>`;
   else if (S.ph === 'set') h = `<div class="box"><h2>친구를 만났어요!</h2><p class="pair"><span class="dol k${me}"></span>내 돌은 ${me ? '흰 돌' : '검은 돌'}</p>${Net.host ? pickG(true, pick.game) : ''}${pickMap(Net.host)}${pickF()}${okMe ? bt('', '친구를 기다리는 중…', 'r', 'disabled') : bt('ok', '준비 끝!', 'r')}${Net.host && okOp && !okMe ? '<p class="sm"><b>친구는 준비됐어요</b></p>' : ''}${bt('home', '나가기', 'w')}</div>`;
   else if ((S.ph === 'end' || S.ph === 'rend') && (G || X_) && idle()) {
-    const w = S.w, t = w === 2 ? '비겼어요' : mode === 'two' ? `${names(w)} 승리!` : w === me ? '이겼어요!' : '졌어요'; if (seen !== S.k + S.ph) { seen = S.k + S.ph; const up = w === me || mode === 'two'; [0, 1, 2].forEach(i => setTimeout(() => tone(up ? [523, 659, 784][i] : [440, 370, 294][i], .22, .2, 'triangle'), i * 140)); }
+    const w = S.w, t = w === 2 ? '비겼어요' : mode === 'two' ? `${names(w)} 승리!` : w === me ? '이겼어요!' : '졌어요'; if (seen !== S.k + S.ph) { seen = S.k + S.ph; const up = w === me || mode === 'two' || X_ && X_.coop; [0, 1, 2].forEach(i => setTimeout(() => tone(up ? [523, 659, 784][i] : [440, 370, 294][i], .22, .2, 'triangle'), i * 140)); }
     if (S.ph === 'rend') { dim = false; note(X_ && X_.win && mode !== 'two' && w < 2 ? X_.win(w === me) : t, `${S.sc[mode === 'two' ? 0 : me]} : ${S.sc[mode === 'two' ? 1 : 1 - me]}${X_ === GM[1] ? '' : '  다음 판으로!'}`, (X_ ? X_.rest : 3600) - 500); }
-    else h = `<div class="box"><h2>${mode === 'two' ? t : w === me ? '최종 승리!' : '아쉽게 졌어요'}</h2><p class="pair"><span class="dol k0">${S.sc[0]}</span>:<span class="dol k1">${S.sc[1]}</span></p>${mode === 'net' && !Net.host ? pickMap(false) : pickG(true, pick.game) + pickMap(true)}${pickF()}${okMe ? bt('', '친구를 기다리는 중…', 'r', 'disabled') : bt('ok', '한 번 더!', 'r')}${bt('home', '처음으로', 'w')}</div>`;
+    else h = `<div class="box">${X_ && X_.coop ? `<h2>${X_.result()[0]}</h2><p>${X_.result()[1]}</p>` : `<h2>${mode === 'two' ? t : w === me ? '최종 승리!' : '아쉽게 졌어요'}</h2><p class="pair"><span class="dol k0">${S.sc[0]}</span>:<span class="dol k1">${S.sc[1]}</span></p>`}${mode === 'net' && !Net.host ? pickMap(false) : pickG(true, pick.game) + pickMap(true)}${pickF()}${okMe ? bt('', '친구를 기다리는 중…', 'r', 'disabled') : bt('ok', '한 번 더!', 'r')}${bt('home', '처음으로', 'w')}</div>`;
   }
   if (!h && talkOn) h = `<div class="box"><h2>한마디</h2><div class="two">${SAYS.map((s, i) => bt('say', s, 'w', `data-i="${i}"`)).join('')}</div>${bt('close', '닫기')}</div>`;
   if (!h && menuOn) h = `<div class="box"><h2>잠깐!</h2>${mode === 'net' && Net.ms ? `<p class="sm">친구 폰까지 오가는 데 <b>${(Net.ms / 1000).toFixed(2)}초</b> · ${Net.relay ? '돌아서 이어짐(느릴 수 있어요)' : '바로 이어짐'}</p>` : ''}${bt('close', '계속하기', 'r')}${bt('mute', mute ? '소리 켜기' : '소리 끄기')}${bt('how', '노는 방법')}${bt('home', '그만두고 처음으로', 'w')}</div>`;
