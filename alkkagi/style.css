@@ -1,6 +1,6 @@
 /* 평평한 색과 둥근 모양. 한 가지 색으로 밝은 화면, 어두운 화면 모두 */
-@font-face{font-family:HanpanT;src:url(art/t.woff2?9) format("woff2");font-display:swap}
-@font-face{font-family:HanpanB;src:url(art/b.woff2?9) format("woff2");font-display:swap}
+@font-face{font-family:HanpanT;src:url(art/t.woff2?10) format("woff2");font-display:swap}
+@font-face{font-family:HanpanB;src:url(art/b.woff2?10) format("woff2");font-display:swap}
 :root{color-scheme:light;--ink:#1d2547;--navy:#1d2547;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--bar:84px}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#5db4ff}
